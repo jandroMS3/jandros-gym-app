@@ -1,0 +1,31 @@
+[package]
+name = "gym_api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+base64 = "0.23.1"
+chrono = { version = "0.4.46", features = ["serde"] }
+dotenvy = "0.15.7"
+hmac = "0.13.0"
+hyper = "1.13.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "migrate", "macros"] }
+subtle = "2.6.1"
+tokio = { version = "1.55.0", features = ["full"] }
+tower = "0.5.3"
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+vercel_runtime = { version = "2.4.1", features = ["axum"] }
+
+[[bin]]
+name = "index"
+path = "api/index.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
