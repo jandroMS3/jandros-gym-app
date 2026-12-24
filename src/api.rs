@@ -265,7 +265,7 @@ pub async fn list_sessions(
          ORDER BY s.performed_at DESC, s.id DESC
          LIMIT $1 OFFSET $2"
     );
-    let rows = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    let rows = sqlx::query_as(sql.as_str())
         .bind(page.limit.unwrap_or(50).clamp(1, 200))
         .bind(page.offset.unwrap_or(0).max(0))
         .fetch_all(&state.pool)
@@ -296,7 +296,7 @@ pub async fn get_session(
     Path(id): Path<i32>,
 ) -> AppResult<Json<SessionDetail>> {
     let sql = format!("{SESSION_SUMMARY_SELECT} WHERE s.id = $1 GROUP BY s.id, w.id");
-    let summary: SessionSummary = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    let summary: SessionSummary = sqlx::query_as(sql.as_str())
         .bind(id)
         .fetch_one(&state.pool)
         .await?;
