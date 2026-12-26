@@ -28,6 +28,16 @@ export default function Progress() {
 
   const metricInfo = metrics.find((m) => m.key === metric)!
   const chartData = (points ?? []).map((p) => ({ ...p, label: formatDate(p.performed_at) }))
+  const recordSessions = new Set<number>()
+  let bestWeight = -Infinity
+  let bestEst1rm = -Infinity
+  for (const point of chartData) {
+    if (point.max_weight > bestWeight || point.est_1rm > bestEst1rm) {
+      recordSessions.add(point.session_id)
+    }
+    bestWeight = Math.max(bestWeight, point.max_weight)
+    bestEst1rm = Math.max(bestEst1rm, point.est_1rm)
+  }
 
   return (
     <>
@@ -100,6 +110,7 @@ export default function Progress() {
                 <th className="px-4 py-3 font-medium">Fecha</th>
                 <th className="px-4 py-3 text-right font-medium">{metricInfo.label}</th>
                 <th className="px-4 py-3 text-right font-medium">Var.</th>
+                <th className="px-4 py-3 text-right font-medium">Marca</th>
               </tr>
             </thead>
             <tbody>
@@ -111,6 +122,11 @@ export default function Progress() {
                     <td className="px-4 py-2.5 text-right">{formatKg(Math.round(point[metric] * 10) / 10)} kg</td>
                     <td className="px-4 py-2.5 text-right">
                       {previous && <DeltaBadge value={percentChange(point[metric], previous[metric])} />}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {recordSessions.has(point.session_id) && (
+                        <span className="text-xs font-semibold text-amber-300">Récord</span>
+                      )}
                     </td>
                   </tr>
                 )

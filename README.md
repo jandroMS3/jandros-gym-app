@@ -2,6 +2,9 @@
 
 App personal para registrar entrenamientos (peso y repeticiones por serie), con histórico y progreso.
 
+- Durante el entrenamiento: temporizador de descanso configurable y borradores guardados en el navegador.
+- Progreso: récords personales y sugerencias informativas al completar el rango de repeticiones.
+- Datos: exportación del historial completo a CSV o JSON.
 - **Backend:** Rust (Axum + sqlx) como Vercel Function (`api/index.rs`), lógica en `src/`.
 - **Base de datos:** Postgres (Neon). Migraciones y datos iniciales en `migrations/`.
 - **Frontend:** Vite + React + Tailwind + Recharts en `web/`.

@@ -27,6 +27,7 @@ export interface SetEntry {
 export interface LastPerformance {
   exercise_id: number
   performed_at: string
+  best_weight: number
   sets: SetEntry[]
 }
 
@@ -76,6 +77,14 @@ export interface ProgressPoint {
   total_reps: number
 }
 
+export interface ExportData {
+  workouts: Pick<Workout, 'id' | 'day_number' | 'name'>[]
+  exercises: Exercise[]
+  sessions: (Pick<SessionSummary, 'id' | 'workout_id' | 'workout_name' | 'day_number' | 'performed_at' | 'notes'> & {
+    sets: SessionSet[]
+  })[]
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -121,4 +130,5 @@ export const api = {
   deleteSession: (id: number) => request<void>(`/sessions/${id}`, { method: 'DELETE' }),
   exercises: () => request<ExerciseOption[]>('/exercises'),
   progress: (slug: string) => request<ProgressPoint[]>(`/exercises/${slug}/progress`),
+  exportData: () => request<ExportData>('/export'),
 }

@@ -59,7 +59,11 @@ pub fn router(state: AppState) -> Router {
                 .delete(api::delete_session),
         )
         .route("/api/exercises", get(api::list_exercises))
-        .route("/api/exercises/{slug}/progress", get(api::exercise_progress))
+        .route(
+            "/api/exercises/{slug}/progress",
+            get(api::exercise_progress),
+        )
+        .route("/api/export", get(api::export_data))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,

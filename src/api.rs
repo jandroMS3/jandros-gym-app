@@ -86,6 +86,7 @@ pub struct SetEntry {
 struct LastRow {
     exercise_id: i32,
     performed_at: NaiveDate,
+    best_weight: f64,
     #[sqlx(flatten)]
     entry: SetEntry,
 }
@@ -94,6 +95,7 @@ struct LastRow {
 pub struct LastPerformance {
     exercise_id: i32,
     performed_at: NaiveDate,
+    best_weight: f64,
     sets: Vec<SetEntry>,
 }
 
@@ -104,7 +106,8 @@ pub async fn last_performance(
     Path(workout_id): Path<i32>,
 ) -> AppResult<Json<Vec<LastPerformance>>> {
     let rows: Vec<LastRow> = sqlx::query_as(
-        "SELECT e.id AS exercise_id, last.performed_at, l.set_number, l.side, l.weight_kg, l.reps
+        "SELECT e.id AS exercise_id, last.performed_at,
+                records.best_weight, l.set_number, l.side, l.weight_kg, l.reps
          FROM exercises e
          JOIN LATERAL (
              SELECT s.id, s.performed_at
@@ -115,6 +118,12 @@ pub async fn last_performance(
              ORDER BY s.performed_at DESC, s.id DESC
              LIMIT 1
          ) last ON TRUE
+         JOIN LATERAL (
+             SELECT MAX(best.weight_kg)::float8 AS best_weight
+             FROM set_logs best
+             JOIN exercises be ON be.id = best.exercise_id
+             WHERE be.slug = e.slug
+         ) records ON TRUE
          JOIN set_logs l ON l.session_id = last.id
          JOIN exercises le ON le.id = l.exercise_id AND le.slug = e.slug
          WHERE e.workout_id = $1
@@ -131,6 +140,7 @@ pub async fn last_performance(
             _ => result.push(LastPerformance {
                 exercise_id: row.exercise_id,
                 performed_at: row.performed_at,
+                best_weight: row.best_weight,
                 sets: vec![row.entry],
             }),
         }
@@ -312,6 +322,108 @@ pub async fn get_session(
     .fetch_all(&state.pool)
     .await?;
     Ok(Json(SessionDetail { summary, sets }))
+}
+
+#[derive(Serialize, FromRow)]
+struct ExportWorkout {
+    id: i32,
+    day_number: i32,
+    name: String,
+}
+
+#[derive(Serialize, FromRow)]
+struct ExportExercise {
+    id: i32,
+    workout_id: i32,
+    position: i32,
+    name: String,
+    slug: String,
+    sets: i32,
+    rep_min: i32,
+    rep_max: i32,
+    per_side: bool,
+}
+
+#[derive(Serialize, FromRow)]
+struct ExportSessionRow {
+    id: i32,
+    workout_id: i32,
+    workout_name: String,
+    day_number: i32,
+    performed_at: NaiveDate,
+    notes: Option<String>,
+}
+
+#[derive(FromRow)]
+struct ExportSetRow {
+    session_id: i32,
+    #[sqlx(flatten)]
+    set: SessionSet,
+}
+
+#[derive(Serialize)]
+struct ExportSession {
+    #[serde(flatten)]
+    session: ExportSessionRow,
+    sets: Vec<SessionSet>,
+}
+
+#[derive(Serialize)]
+pub struct DataExport {
+    workouts: Vec<ExportWorkout>,
+    exercises: Vec<ExportExercise>,
+    sessions: Vec<ExportSession>,
+}
+
+pub async fn export_data(State(state): State<AppState>) -> AppResult<Json<DataExport>> {
+    let workouts = sqlx::query_as("SELECT id, day_number, name FROM workouts ORDER BY day_number")
+        .fetch_all(&state.pool)
+        .await?;
+    let exercises = sqlx::query_as(
+        "SELECT id, workout_id, position, name, slug, sets, rep_min, rep_max, per_side
+         FROM exercises ORDER BY workout_id, position",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let session_rows: Vec<ExportSessionRow> = sqlx::query_as(
+        "SELECT s.id, s.workout_id, w.name AS workout_name, w.day_number,
+                s.performed_at, s.notes
+         FROM sessions s
+         JOIN workouts w ON w.id = s.workout_id
+         ORDER BY s.performed_at DESC, s.id DESC",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let set_rows: Vec<ExportSetRow> = sqlx::query_as(
+        "SELECT l.session_id, l.exercise_id, e.name AS exercise_name, e.slug,
+                l.set_number, l.side, l.weight_kg, l.reps
+         FROM set_logs l
+         JOIN exercises e ON e.id = l.exercise_id
+         ORDER BY l.session_id, e.position, l.set_number, l.side",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let mut sets_by_session: BTreeMap<i32, Vec<SessionSet>> = BTreeMap::new();
+    for row in set_rows {
+        sets_by_session
+            .entry(row.session_id)
+            .or_default()
+            .push(row.set);
+    }
+    let sessions = session_rows
+        .into_iter()
+        .map(|session| ExportSession {
+            sets: sets_by_session.remove(&session.id).unwrap_or_default(),
+            session,
+        })
+        .collect();
+
+    Ok(Json(DataExport {
+        workouts,
+        exercises,
+        sessions,
+    }))
 }
 
 pub async fn update_session(
